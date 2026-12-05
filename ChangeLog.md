@@ -1,3 +1,7 @@
+# next
+## Features
+* allow active messages with the same ID but a different source address QQ, received messages are matched by QQ first
+* add "--qqsource" option for sending active messages from the source address QQ of their definition
 # 26.1 (2026-02-08)
 ## Bug Fixes
 * fix potential memory leak

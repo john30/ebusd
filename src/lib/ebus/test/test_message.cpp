@@ -511,7 +511,88 @@ int main() {
     }
   }
 
+  // active messages with the same key but a different source address QQ
+  MessageMap* qqMessages = new MessageMap(false, "", false);  // scan message data is deleted by the first map
+  qqMessages->setResolver(new TestResolver());
+  lineNo = 0;  // the first line defines the column names
+  dummystr.clear();
+  dummystr.str("#");
+  qqMessages->readLineFromStream(&dummystr, __FILE__, false, &lineNo, &row, &errorDescription, false, nullptr,
+      nullptr);
+  struct { const char* line; result_t expect; } qqLines[] = {
+    {"r,cir,zone1,,30,15,b509,0d2200,value,,D2C", RESULT_OK},
+    {"r,cir,zone2,,,15,b509,0d2200,value,,D2C", RESULT_OK},  // same key, no QQ
+    {"r,cir,zone1dup,,30,15,b509,0d2200,value,,D2C", RESULT_ERR_DUPLICATE},  // same key and QQ
+    {"w,cir,zone1,,30,15,b509,0e2200,value,,D2C", RESULT_OK},
+    {"w,cir,zone2,,,15,b509,0e2200,value,,D2C", RESULT_OK},
+    {"r,cir,onlyqq,,30,15,b509,0d2300,value,,D2C", RESULT_OK},
+  };
+  for (const auto& c : qqLines) {
+    istringstream lstr(c.line);
+    errorDescription = "";
+    result_t res = qqMessages->readLineFromStream(&lstr, __FILE__, false, &lineNo, &row, &errorDescription, false,
+        nullptr, nullptr);
+    if (res != c.expect) {
+      cout << "qq line \"" << c.line << "\": read error: " << getResultCode(res) << ", expected "
+          << getResultCode(c.expect) << endl;
+      error = true;
+    } else {
+      cout << "qq line \"" << c.line << "\": read OK" << endl;
+    }
+  }
+  struct { const char* master; const char* name; bool isWrite; } qqFinds[] = {
+    {"3015b509030d2200", "zone1", false},  // exact source
+    {"7015b509030d2200", "zone2", false},  // other source: definition without QQ
+    {"1015b509030d2200", "zone2", false},
+    {"3015b509050e22001001", "zone1", true},
+    {"7015b509050e22001001", "zone2", true},
+    {"7015b509030d2300", "onlyqq", false},  // no definition without QQ: unchanged fallback to the QQ one
+  };
+  for (const auto& c : qqFinds) {
+    MasterSymbolString mstr;
+    mstr.parseHex(c.master);
+    Message* found = qqMessages->find(mstr);
+    if (found == nullptr || found->getName() != c.name || found->isWrite() != c.isWrite) {
+      cout << "qq find \"" << c.master << "\": error: got " << (found ? found->getName() : "nullptr")
+          << ", expected " << c.name << endl;
+      error = true;
+    } else {
+      cout << "qq find \"" << c.master << "\": " << c.name << " OK" << endl;
+    }
+  }
+  // source address for sending: explicit > QQ (only if enabled) > own address
+  struct { const char* name; bool isWrite; symbol_t srcAddress; bool useQq; symbol_t expect; } qqSends[] = {
+    {"zone1", false, SYN, false, 0x71},   // QQ disabled: own address
+    {"zone1", false, SYN, true, 0x30},    // QQ enabled: QQ
+    {"zone1", true, SYN, true, 0x30},     // also for write
+    {"zone1", false, 0x10, false, 0x10},  // explicit wins with QQ disabled
+    {"zone1", false, 0x10, true, 0x10},   // explicit wins with QQ enabled
+    {"zone2", false, SYN, true, 0x71},    // empty QQ: own address
+    {"zone2", false, SYN, false, 0x71},
+    {"zone2", false, 0x10, true, 0x10},
+  };
+  for (const auto& c : qqSends) {
+    deque<Message*> found;  // find() by name only returns read messages that have data, so use findAll()
+    qqMessages->findAll("cir", c.name, "*", true, !c.isWrite, c.isWrite, false, true, false, 0, 0, false, &found);
+    if (found.empty()) {
+      cout << "qq send " << c.name << ": error: not found" << endl;
+      error = true;
+      continue;
+    }
+    symbol_t srcAddress = found.front()->getSendSrcAddress(c.srcAddress, 0x71, c.useQq);
+    istringstream input(c.isWrite ? "17" : "");
+    MasterSymbolString mstr;
+    result_t res = found.front()->prepareMaster(0, srcAddress, SYN, UI_FIELD_SEPARATOR, &input, &mstr);
+    if (res != RESULT_OK || mstr[0] != c.expect) {
+      cout << "qq send " << c.name << ": error: got " << mstr.getStr() << " " << getResultCode(res)
+          << ", expected source " << hex << static_cast<unsigned>(c.expect) << dec << endl;
+      error = true;
+    } else {
+      cout << "qq send " << c.name << ": " << mstr.getStr() << " OK" << endl;
+    }
+  }
   delete templates;
+  delete qqMessages;
   delete messages;
   for (vector<MasterSymbolString*>::iterator it = mstrs.begin(); it != mstrs.end(); it++) {
     delete *it;

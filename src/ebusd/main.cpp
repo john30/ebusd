@@ -463,7 +463,7 @@ int main(int argc, char* argv[], char* envp[]) {
     logWrite(lf_main, ll_notice, "using discovered device with ID %s and device string %s", address.id, device);
   }
 
-  s_busHandler = new BusHandler(s_messageMap, s_scanHelper, s_opt.pollInterval);
+  s_busHandler = new BusHandler(s_messageMap, s_scanHelper, s_opt.pollInterval, s_opt.qqSource);
 
   // create the protocol and open the device
   ebus_protocol_config_t config = {
