@@ -78,6 +78,7 @@ typedef struct options {
   unsigned int receiveTimeout;  //!< timeout for receiving answer from slave in ms [25]
   unsigned int masterCount;  //!< expected number of masters for arbitration [0]
   bool generateSyn;  //!< enable AUTO-SYN symbol generation
+  bool qqSource;  //!< send active messages from the source address QQ of their definition
 
   const char* accessLevel;  //!< default access level
   const char* aclFile;  //!< ACL file name

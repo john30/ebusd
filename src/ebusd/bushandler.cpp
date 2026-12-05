@@ -322,7 +322,7 @@ void BusHandler::clear() {
 
 result_t BusHandler::readFromBus(Message* message, const string& inputStr, symbol_t dstAddress,
     symbol_t srcAddress) {
-  symbol_t masterAddress = srcAddress == SYN ? m_protocol->getOwnMasterAddress() : srcAddress;
+  symbol_t masterAddress = message->getSendSrcAddress(srcAddress, m_protocol->getOwnMasterAddress(), m_qqSource);
   result_t ret = RESULT_EMPTY;
   MasterSymbolString master;
   SlaveSymbolString slave;
@@ -359,7 +359,8 @@ void BusHandler::notifyProtocolStatus(ProtocolState state, result_t result) {
         if (difftime(now, message->getLastUpdateTime()) > m_pollInterval) {
           // only poll this message if it was not updated already by other means within the interval
           auto request = new PollRequest(message);
-          result_t ret = request->prepare(m_protocol->getOwnMasterAddress());
+          result_t ret = request->prepare(message->getSendSrcAddress(SYN, m_protocol->getOwnMasterAddress(),
+              m_qqSource));
           if (ret != RESULT_OK) {
             logError(lf_bus, "prepare poll message: %s", getResultCode(ret));
             delete request;

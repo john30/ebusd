@@ -303,6 +303,19 @@ class Message : public AttributedItem {
    * @return the source address, or @a SYN for any.
    */
   symbol_t getSrcAddress() const { return m_srcAddress; }
+  /**
+   * Get the source address to use when actively sending this message.
+   * @param srcAddress the explicitly requested source address (always wins), or @a SYN for none.
+   * @param ownMasterAddress the own master address.
+   * @param useQq whether to use the source address QQ of the definition (if set) instead of the own master address.
+   * @return the source master address to send from.
+   */
+  symbol_t getSendSrcAddress(symbol_t srcAddress, symbol_t ownMasterAddress, bool useQq) const {
+    if (srcAddress != SYN) {
+      return srcAddress;
+    }
+    return useQq && m_srcAddress != SYN ? m_srcAddress : ownMasterAddress;
+  }
 
   /**
    * Get the destination address.

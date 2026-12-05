@@ -560,6 +560,37 @@ int main() {
       cout << "qq find \"" << c.master << "\": " << c.name << " OK" << endl;
     }
   }
+  // source address for sending: explicit > QQ (only if enabled) > own address
+  struct { const char* name; bool isWrite; symbol_t srcAddress; bool useQq; symbol_t expect; } qqSends[] = {
+    {"zone1", false, SYN, false, 0x71},   // QQ disabled: own address
+    {"zone1", false, SYN, true, 0x30},    // QQ enabled: QQ
+    {"zone1", true, SYN, true, 0x30},     // also for write
+    {"zone1", false, 0x10, false, 0x10},  // explicit wins with QQ disabled
+    {"zone1", false, 0x10, true, 0x10},   // explicit wins with QQ enabled
+    {"zone2", false, SYN, true, 0x71},    // empty QQ: own address
+    {"zone2", false, SYN, false, 0x71},
+    {"zone2", false, 0x10, true, 0x10},
+  };
+  for (const auto& c : qqSends) {
+    deque<Message*> found;  // find() by name only returns read messages that have data, so use findAll()
+    qqMessages->findAll("cir", c.name, "*", true, !c.isWrite, c.isWrite, false, true, false, 0, 0, false, &found);
+    if (found.empty()) {
+      cout << "qq send " << c.name << ": error: not found" << endl;
+      error = true;
+      continue;
+    }
+    symbol_t srcAddress = found.front()->getSendSrcAddress(c.srcAddress, 0x71, c.useQq);
+    istringstream input(c.isWrite ? "17" : "");
+    MasterSymbolString mstr;
+    result_t res = found.front()->prepareMaster(0, srcAddress, SYN, UI_FIELD_SEPARATOR, &input, &mstr);
+    if (res != RESULT_OK || mstr[0] != c.expect) {
+      cout << "qq send " << c.name << ": error: got " << mstr.getStr() << " " << getResultCode(res)
+          << ", expected source " << hex << static_cast<unsigned>(c.expect) << dec << endl;
+      error = true;
+    } else {
+      cout << "qq send " << c.name << ": " << mstr.getStr() << " OK" << endl;
+    }
+  }
   delete templates;
   delete qqMessages;
   delete messages;

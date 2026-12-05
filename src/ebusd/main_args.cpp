@@ -62,6 +62,7 @@ static const options_t s_default_opt = {
   .receiveTimeout = SLAVE_RECV_TIMEOUT*5/3,
   .masterCount = 0,
   .generateSyn = false,
+  .qqSource = false,
 
   .accessLevel = "",
   .aclFile = "",
@@ -128,6 +129,7 @@ static string s_configPath = CONFIG_PATH;
 #define O_DMPFIL (O_RAWSIZ-1)
 #define O_DMPSIZ (O_DMPFIL-1)
 #define O_DMPFLU (O_DMPSIZ-1)
+#define O_QQSRC  (O_DMPFLU-1)
 #define O_INJPOS 0x100
 
 #define ARG_NO_ENV (af_max << 1)
@@ -187,6 +189,8 @@ static const argDef argDefs[] = {
   {"receivetimeout", O_RCVTIM, "MSEC",     0, "Expect a slave to answer within MSEC ms [25]"},
   {"numbermasters",  O_MASCNT, "COUNT",    0, "Expect COUNT masters on the bus, 0 for auto detection [0]"},
   {"generatesyn",    O_GENSYN, nullptr,    0, "Enable AUTO-SYN symbol generation"},
+  {"qqsource",       O_QQSRC,  nullptr,    0, "Send active messages from the source address QQ of their definition"
+      " (if set) instead of the own address"},
 
   {nullptr,          0,        nullptr,    0, "Daemon options:"},
   {"accesslevel",    O_ACLDEF, "LEVEL",    0, "Set default access level to LEVEL (\"*\" for everything) [\"\"]"},
@@ -411,6 +415,9 @@ static int parse_opt(int key, char *arg, const argParseOpt *parseOpt, struct opt
     break;
   case O_GENSYN:  // --generatesyn
     opt->generateSyn = true;
+    break;
+  case O_QQSRC:  // --qqsource
+    opt->qqSource = true;
     break;
 
   // Daemon options:
