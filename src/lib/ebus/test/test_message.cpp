@@ -511,7 +511,57 @@ int main() {
     }
   }
 
+  // active messages with the same key but a different source address QQ
+  MessageMap* qqMessages = new MessageMap(false, "", false);  // scan message data is deleted by the first map
+  qqMessages->setResolver(new TestResolver());
+  lineNo = 0;  // the first line defines the column names
+  dummystr.clear();
+  dummystr.str("#");
+  qqMessages->readLineFromStream(&dummystr, __FILE__, false, &lineNo, &row, &errorDescription, false, nullptr,
+      nullptr);
+  struct { const char* line; result_t expect; } qqLines[] = {
+    {"r,cir,zone1,,30,15,b509,0d2200,value,,D2C", RESULT_OK},
+    {"r,cir,zone2,,,15,b509,0d2200,value,,D2C", RESULT_OK},  // same key, no QQ
+    {"r,cir,zone1dup,,30,15,b509,0d2200,value,,D2C", RESULT_ERR_DUPLICATE},  // same key and QQ
+    {"w,cir,zone1,,30,15,b509,0e2200,value,,D2C", RESULT_OK},
+    {"w,cir,zone2,,,15,b509,0e2200,value,,D2C", RESULT_OK},
+    {"r,cir,onlyqq,,30,15,b509,0d2300,value,,D2C", RESULT_OK},
+  };
+  for (const auto& c : qqLines) {
+    istringstream lstr(c.line);
+    errorDescription = "";
+    result_t res = qqMessages->readLineFromStream(&lstr, __FILE__, false, &lineNo, &row, &errorDescription, false,
+        nullptr, nullptr);
+    if (res != c.expect) {
+      cout << "qq line \"" << c.line << "\": read error: " << getResultCode(res) << ", expected "
+          << getResultCode(c.expect) << endl;
+      error = true;
+    } else {
+      cout << "qq line \"" << c.line << "\": read OK" << endl;
+    }
+  }
+  struct { const char* master; const char* name; bool isWrite; } qqFinds[] = {
+    {"3015b509030d2200", "zone1", false},  // exact source
+    {"7015b509030d2200", "zone2", false},  // other source: definition without QQ
+    {"1015b509030d2200", "zone2", false},
+    {"3015b509050e22001001", "zone1", true},
+    {"7015b509050e22001001", "zone2", true},
+    {"7015b509030d2300", "onlyqq", false},  // no definition without QQ: unchanged fallback to the QQ one
+  };
+  for (const auto& c : qqFinds) {
+    MasterSymbolString mstr;
+    mstr.parseHex(c.master);
+    Message* found = qqMessages->find(mstr);
+    if (found == nullptr || found->getName() != c.name || found->isWrite() != c.isWrite) {
+      cout << "qq find \"" << c.master << "\": error: got " << (found ? found->getName() : "nullptr")
+          << ", expected " << c.name << endl;
+      error = true;
+    } else {
+      cout << "qq find \"" << c.master << "\": " << c.name << " OK" << endl;
+    }
+  }
   delete templates;
+  delete qqMessages;
   delete messages;
   for (vector<MasterSymbolString*>::iterator it = mstrs.begin(); it != mstrs.end(); it++) {
     delete *it;

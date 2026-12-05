@@ -1335,6 +1335,8 @@ void ChainedMessage::dumpIdsJson(ostringstream* output) const {
 
 /**
  * Get the first available @a Message from the list.
+ * When checking against a @a MasterSymbolString, a @a Message with the same source address QQ is preferred
+ * over one without source address, which is preferred over one with a different source address.
  * @param messages the list of @a Message instances to check.
  * @param sameIdExtAs the optional @a MasterSymbolString to check for having the same ID.
  * @param onlyAvailable true to include only available messages (default true), false to also include messages that
@@ -1343,15 +1345,27 @@ void ChainedMessage::dumpIdsJson(ostringstream* output) const {
  */
 Message* getFirstAvailable(const vector<Message*>& messages, const MasterSymbolString* sameIdExtAs,
     const bool onlyAvailable = true) {
+  Message* anySource = nullptr;
+  Message* otherSource = nullptr;
   for (auto message : messages) {
     if (sameIdExtAs && !message->checkId(*sameIdExtAs, nullptr)) {
       continue;
     }
-    if (!onlyAvailable || message->isAvailable()) {
+    if (onlyAvailable && !message->isAvailable()) {
+      continue;
+    }
+    if (!sameIdExtAs || message->getSrcAddress() == (*sameIdExtAs)[0]) {
       return message;
     }
+    if (message->getSrcAddress() == SYN) {
+      if (!anySource) {
+        anySource = message;
+      }
+    } else if (!otherSource) {
+      otherSource = message;
+    }
   }
-  return nullptr;
+  return anySource ? anySource : otherSource;
 }
 
 /**
@@ -1878,7 +1892,7 @@ result_t MessageMap::add(bool storeByName, Message* message, bool replace) {
       if (replace) {
         vector<Message*> removeMessages;
         for (auto other : keyIt->second) {
-          if (!other || !message->checkId(*other)) {
+          if (!other || other->getSrcAddress() != message->getSrcAddress() || !message->checkId(*other)) {
             continue;
           }
           if (!conditional || !other->isConditional() || other->m_condition == message->m_condition) {
@@ -1889,10 +1903,18 @@ result_t MessageMap::add(bool storeByName, Message* message, bool replace) {
           remove(other);
         }
       } else {
-        Message *other = getFirstAvailable(keyIt->second, message);
-        if (other != nullptr && (!conditional || !other->isConditional())) {
-          unlock();
-          return RESULT_ERR_DUPLICATE;  // duplicate key
+        // the key does not contain the source address of active messages, so messages with a different QQ
+        // can coexist (resolved by source address in find())
+        for (auto other : keyIt->second) {
+          if (!other || other->getSrcAddress() != message->getSrcAddress() || !other->checkId(*message)
+              || !other->isAvailable()) {
+            continue;
+          }
+          if (!conditional || !other->isConditional()) {
+            unlock();
+            return RESULT_ERR_DUPLICATE;  // duplicate key
+          }
+          break;
         }
       }
     }
