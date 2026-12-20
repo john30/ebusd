@@ -29,7 +29,7 @@
 #include <netinet/tcp.h>
 #include <string.h>
 #include <errno.h>
-#ifdef HAVE_PPOLL
+#ifdef HAVE_POLL_H
 #  include <poll.h>
 #endif
 
