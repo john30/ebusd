@@ -16,6 +16,9 @@
 /* Defined if SSL is enabled. */
 #cmakedefine HAVE_SSL
 
+/* Defined if poll.h is available. */
+#cmakedefine HAVE_POLL_H
+
 /* Defined if ppoll() is available. */
 #cmakedefine HAVE_PPOLL
 
