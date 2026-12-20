@@ -34,7 +34,12 @@ include_directories(../lib/ebus)
 include_directories(../lib/utils)
 
 add_executable(ebusd ${ebusd_SOURCES})
-target_link_libraries(ebusd utils ebus pthread rt ${ebusd_LIBS})
+if(CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+  target_link_libraries(ebusd utils ebus pthread ${ebusd_LIBS})
+else(CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+  target_link_libraries(ebusd utils ebus pthread rt ${ebusd_LIBS})
+endif(CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+
 
 install(TARGETS ebusd EXPORT ebusd DESTINATION bin)
 
